@@ -214,6 +214,7 @@ function paintNav(){
 }
 function go(v){
   view = v; paintNav();
+  var ts=document.getElementById('topstat'); if(ts) ts.textContent = DATA.length+' leads \u00b7 '+CALLS.length+' calls';
   VIEWS.forEach(function(x){ $('#v-'+x[0]).classList.toggle('hide', x[0]!==v); });
   if(v==='dash') paintDash();
   if(v==='leads') paintLeads();
@@ -275,7 +276,7 @@ function fuList(list){
     return '<div class="fu'+(late?' late':'')+'">'+
       '<div class="who"><b>'+esc(c.lead_name)+'</b><div class="due">'+(late?'Overdue ':'Due ')+esc(c.follow_up_date)+' &middot; '+esc(c.outcome)+'</div></div>'+
       '<a class="btn small call" href="tel:+1'+dg(c.phone)+'">'+esc(c.phone)+'</a>'+
-      '<button class="btn small" data-open="'+esc(dg(c.phone))+'">Open</button>'+
+      '<button class="btn small" data-lead="'+esc(dg(c.phone))+'">Open</button>'+
       '<button class="btn small" data-done="'+esc(c.id)+'">Done</button>'+
     '</div>';
   }).join('');
@@ -301,7 +302,7 @@ function paintLeads(){
         '<span class="pill st-'+esc(s.status)+'">'+statusLabel(s.status)+'</span>'+
         '<a class="btn small call" href="tel:+1'+dg(l.p)+'">'+esc(l.p)+'</a>'+
         (l.d?'<a class="btn small" href="'+esc(l.d)+'" target="_blank" rel="noopener">Demo</a>':'')+
-        '<button class="btn small primary" data-open="'+dg(l.p)+'">Log</button>'+
+        '<button class="btn small primary" data-lead="'+dg(l.p)+'">Log</button>'+
       '</li>';
     }).join('')+'</ul>';
   var q = $('#q');
@@ -354,7 +355,7 @@ function paintFu(){
       return '<div class="fu'+(late?' late':'')+'">'+
         '<div class="who"><b>'+esc(c.lead_name)+'</b><div class="due">'+esc(c.follow_up_date)+' &middot; '+(c.next_action?esc(c.next_action):'no next action')+'</div></div>'+
         '<a class="btn small call" href="tel:+1'+dg(c.phone)+'">Call</a>'+
-        '<button class="btn small" data-open="'+esc(dg(c.phone))+'">Open</button>'+
+        '<button class="btn small" data-lead="'+esc(dg(c.phone))+'">Open</button>'+
         '<button class="btn small" data-done="'+esc(c.id)+'">Done</button>'+
       '</div>';
     }).join('') : '<p class="empty">No open follow-ups. Every logged call with a date shows up here.</p>')+
@@ -398,8 +399,8 @@ function openLead(phone){
 function closeSheet(){ stopRec(); $('#sheet').setAttribute('data-open','0'); }
 
 document.addEventListener('click',function(e){
-  var o = e.target.closest('[data-open]');
-  if(o){ openLead(o.getAttribute('data-open')); return; }
+  var o = e.target.closest('[data-lead]');
+  if(o){ openLead(o.getAttribute('data-lead')); return; }
   var d = e.target.closest('[data-done]');
   if(d){
     var id = d.getAttribute('data-done');
