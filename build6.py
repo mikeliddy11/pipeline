@@ -38,7 +38,7 @@ nav.tabs{display:none}
   nav.tabs button[aria-selected="true"]{color:#fff;border-bottom-color:#fff}
   .mobilebar{display:none!important}
 }
-.mobilebar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);z-index:45;padding-bottom:env(safe-area-inset-bottom)}
+.mobilebar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);z-index:45;padding-bottom:env(safe-area-inset-bottom)}
 .mobilebar button{background:none;border:0;padding:9px 2px 8px;font-size:10.5px;color:var(--muted);cursor:pointer;min-height:52px}
 .mobilebar button[aria-selected="true"]{color:var(--navy);font-weight:600}
 .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:16px 0 4px}
@@ -133,6 +133,7 @@ table.act td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-
   <section id="v-board" class="view hide"></section>
   <section id="v-fu" class="view hide"></section>
   <section id="v-act" class="view hide"></section>
+  <section id="v-set" class="view hide"></section>
 </div>
 <div class="mobilebar" id="mbar"></div>
 
@@ -190,7 +191,7 @@ var API = 'https://jarvis-3f05e00a.base44.app/functions/crm';
 var TOKEN = 'mike-calls-7Qx4h2Vb9Lz';
 var STATUSES = [['new','New'],['attempted','Attempted'],['contacted','Contacted'],['interested','Interested'],['follow_up','Follow-up'],['qualified','Qualified'],['not_interested','Not interested'],['closed_won','Won'],['closed_lost','Lost']];
 var OUTCOMES = [['answered','Connected'],['voicemail','Voicemail'],['no_answer','No answer'],['busy','Busy'],['callback','Call back'],['wrong_number','Wrong number'],['interested','Interested'],['not_interested','Not interested']];
-var VIEWS = [['dash','Dashboard'],['leads','Leads'],['board','Pipeline'],['fu','Follow-ups'],['act','Activity']];
+var VIEWS = [['dash','Dashboard'],['leads','Leads'],['board','Pipeline'],['fu','Follow-ups'],['act','Activity'],['set','Settings']];
 var LEADS = {}, CALLS = [], view = 'dash', filter = 'all', term = '', active = null, outcome = '', recorder = null, chunks = [], recTimer = null, recSecs = 0, audioB64 = '';
 
 function $(s){return document.querySelector(s);}
@@ -221,6 +222,7 @@ function go(v){
   if(v==='board') paintBoard();
   if(v==='fu') paintFu();
   if(v==='act') paintAct();
+  if(v==='set') paintSet();
   window.scrollTo(0,0);
 }
 document.addEventListener('click',function(e){
@@ -375,6 +377,22 @@ function paintAct(){
     : '<p class="empty">No calls logged yet.</p>')+'</div>';
 }
 
+/* ---------- settings ---------- */
+function paintSet(){
+  var called = {}; CALLS.forEach(function(c){ called[dg(c.phone)] = 1; });
+  var recs = CALLS.filter(function(c){return c.recording_url;}).length;
+  $('#v-set').innerHTML =
+    '<div class="panel"><h2>Data</h2><p style="margin:8px 0 0;font-size:14px">'+DATA.length+' leads in the sheet, '+Object.keys(LEADS).length+' lead records in the database, '+CALLS.length+' calls logged, '+recs+' with audio attached.</p>'+
+    '<p style="margin:10px 0 0"><a class="btn small" href="lead-sheet.csv" download>Download the lead sheet</a></p></div>'+
+    '<div class="panel"><h2>How this works</h2><p style="margin:8px 0 0;font-size:13.5px;color:var(--muted)">The lead list is baked into this page from the 1 December browser scrub. Everything you type goes to the Base44 database through one backend function, so your call log survives a refresh and a new phone.</p></div>'+
+    '<div class="panel"><h2>Known limits</h2><ul style="margin:8px 0 0;padding-left:18px;font-size:13.5px;color:var(--muted);line-height:1.6">'+
+      '<li>Recording uses the browser microphone, so it only captures the room. Put the call on speaker, and nothing records until you press Record and confirm consent.</li>'+
+      '<li>Audio over about 500KB is not stored with the call. Download it and keep the file.</li>'+
+      '<li>Transcription is a paste field. There is no speech to text engine wired in yet, so nothing is invented for you.</li>'+
+      '<li>This page uses a shared key in the source, not real login. Do not put anything in it you would not want a stranger with the link to read.</li>'+
+    '</ul></div>';
+}
+
 /* ---------- modal ---------- */
 function openLead(phone){
   var l = DATA.filter(function(x){return dg(x.p)===phone;})[0];
@@ -452,7 +470,7 @@ $('#s-save').addEventListener('click', function(){
     if(!r.ok){ $('#s-msg').className='msg err'; $('#s-msg').textContent = r.error || 'Did not save.'; return; }
     var call = r.call || {};
     if(audioB64){ api({action:'saveCall', id:call.id, recording_url:audioB64.slice(0,700000)}); }
-    CALLS.unshift(call);
+    if(!r.duplicate) CALLS.unshift(call);
     var s = LEADS[dg(active.p)] || (LEADS[dg(active.p)] = {});
     s.status = ({answered:'contacted',callback:'follow_up',interested:'interested',not_interested:'not_interested',voicemail:'attempted',no_answer:'attempted',busy:'attempted',wrong_number:'closed_lost'})[outcome] || 'attempted';
     s.last_contact_date = today();
