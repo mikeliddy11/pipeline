@@ -774,7 +774,7 @@ $('#s-save').addEventListener('click',function(){
     s.last_contact_date=today();
     pendSet(null);
     $('#s-msg').className='msg ok'; $('#s-msg').textContent=r.duplicate?'Already logged that one.':'Saved.';
-    setTimeout(function(){ closeSheet(); go(view); },700);
+    setTimeout(function(){ closeSheet(); refreshData().then(function(){ go(view); }); },700);
   }).catch(function(){ btn.disabled=false; $('#s-msg').className='msg err'; $('#s-msg').textContent='No connection. Try again.'; });
 });
 
