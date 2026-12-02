@@ -295,9 +295,9 @@ body{background:#EDE5FA;background-image:linear-gradient(180deg,#E3D6F7 0,#EDE5F
 </div>
 
 <script>
-var DATA = __DATA__;
+var DATA = [];
 var API = 'https://jarvis-3f05e00a.base44.app/functions/crm';
-var TOKEN = 'mike-calls-7Qx4h2Vb9Lz';
+var SESSION = (function(){try{return localStorage.getItem('crm_session')||'';}catch(e){return '';}})();
 var STATUSES = [['new','New'],['attempted','Attempted'],['contacted','Contacted'],['interested','Interested'],['follow_up','Follow-up'],['qualified','Qualified'],['not_interested','Not interested'],['closed_won','Won'],['closed_lost','Lost']];
 var OUTCOMES = [['answered','Connected'],['voicemail','Voicemail'],['no_answer','No answer'],['busy','Busy'],['callback','Call back'],['wrong_number','Wrong number'],['interested','Interested'],['not_interested','Not interested']];
 var PRIOS = [['high','Hot'],['medium','Warm'],['low','Cold']];
@@ -310,7 +310,7 @@ function $(s){return document.querySelector(s);}
 function dg(p){return String(p||'').replace(/\D/g,'').slice(-10);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-function api(p){ p.token = TOKEN; return fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)}).then(function(r){return r.json();}); }
+function api(p){ return fetch(API,{method:'POST',headers:{'Content-Type':'application/json','x-session':SESSION},body:JSON.stringify(p)}).then(function(r){return r.json();}).then(function(d){ if(d&&d.error==='session expired'){ try{localStorage.removeItem('crm_session');}catch(e){} location.reload(); } return d; }).catch(function(){ return {ok:false}; }); }
 function st(phone){ return LEADS[phone] || {}; }
 function defPrio(l){ return l.g==='A_CALL_FIRST'?'high':(l.g==='B_DEAD_SITE'?'high':(l.g==='C_CHECK'?'medium':'low')); }
 function effPrio(l){ var s=st(dg(l.p)); return s.priority_locked ? (s.priority||'medium') : defPrio(l); }
@@ -819,17 +819,40 @@ $('#recbtn').addEventListener('click',function(){
 function load(){
   return api({action:'list'}).then(function(r){
     if(!r||!r.ok) return;
-    (r.leads||[]).forEach(function(l){ LEADS[dg(l.phone)]=l; });
+    DATA=(r.leads||[]).map(function(l){ return {n:l.n,p:l.p,c:l.c,niche:l.niche,ev:l.ev,demo:l.demo,rating:l.rating,reviews:l.reviews,g:l.g}; });
+    (r.leads||[]).forEach(function(l){ LEADS[dg(l.p)]=l; });
     CALLS=r.calls||[]; ACTS=r.activities||[];
     $('#topstat').textContent=DATA.length+' leads · '+CALLS.length+' calls';
   }).catch(function(){});
 }
-function boot(){ paintNav(); paintPend(); go('dash'); load().then(function(){ go(view); }); }
+function showGate(){
+  var side=document.querySelector('.side'); if(side) side.style.display='none';
+  var mb=document.getElementById('mbar'); if(mb) mb.style.display='none';
+  var ts=document.getElementById('topstat'); if(ts) ts.textContent='Locked';
+  var v=document.getElementById('v-dash'); if(!v) return; v.className='view';
+  v.innerHTML='<div class="card" style="max-width:420px;margin:36px auto;padding:20px">'
+   +'<h2 style="margin-bottom:10px">Sign in</h2>'
+   +'<p class="note" style="margin-bottom:12px">This CRM holds customer data. Enter your access code.</p>'
+   +'<input id="pw" type="password" autocomplete="current-password" placeholder="Access code" style="width:100%;min-height:48px;padding:0 12px;border:1px solid #C9B6EC;border-radius:10px;font-size:16px">'
+   +'<div class="msg" id="pwmsg" style="margin-top:8px;min-height:18px"></div>'
+   +'<button class="btn primary" id="pwg" type="button" style="width:100%;margin-top:8px;min-height:48px">Unlock</button></div>';
+  var submit=function(){
+    var el=document.getElementById('pw'), m=document.getElementById('pwmsg');
+    if(!el) return; m.textContent='Checking...';
+    api({action:'login',passcode:el.value,label:(navigator.platform||'browser')}).then(function(r){
+      if(r&&r.ok&&r.session){ try{localStorage.setItem('crm_session',r.session);}catch(e){} location.reload(); }
+      else { m.textContent='Wrong code.'; }
+    });
+  };
+  document.getElementById('pwg').onclick=submit;
+  document.getElementById('pw').addEventListener('keydown',function(e){ if(e.key==='Enter') submit(); });
+}
+function boot(){ if(!SESSION){ return showGate(); } paintNav(); paintPend(); go('dash'); load().then(function(){ go(view); }); }
 boot();
 </script>
 </body>
 </html>
 """
 
-open('index-new.html', 'w', encoding='utf-8').write(TEMPLATE.replace('__DATA__', DATA))
+open('index-new.html', 'w', encoding='utf-8').write(TEMPLATE)
 print('wrote index-new.html', len(TEMPLATE), 'bytes | leads:', len(leads))
