@@ -292,7 +292,7 @@ var STATUSES = [['new','New'],['attempted','Attempted'],['contacted','Contacted'
 var OUTCOMES = [['answered','Connected'],['voicemail','Voicemail'],['no_answer','No answer'],['busy','Busy'],['callback','Call back'],['wrong_number','Wrong number'],['interested','Interested'],['not_interested','Not interested']];
 var PRIOS = [['high','Hot'],['medium','Warm'],['low','Cold']];
 var VIEWS = [['dash','Dashboard'],['leads','Leads'],['board','Pipeline'],['fu','Follow-ups'],['act','Activity'],['set','Settings']];
-var LEADS = {}, CALLS = [], ACTS = [], view = 'dash';
+var LEADS = {}, CALLS = [], ACTS = [], FUS = [], LEADBYID = {}, view = 'dash';
 var fGroup = 'all', fStatus = 'all', fPrio = 'all', fFu = 'all', fContact = 'all', term = '';
 var active = null, outcome = '', recorder = null, chunks = [], recTimer = null, recSecs = 0, audioB64 = '', fuTab = 'overdue', qMode = '';
 
@@ -350,14 +350,19 @@ function go(v){
 
 /* ---------- helpers on data ---------- */
 function contactedPhones(){ var s={}; CALLS.forEach(function(c){ s[dg(c.phone)]=1; }); return Object.keys(s); }
+function fuDate(f){ return String(f.due_at||'').slice(0,10); }
+function fuLead(f){ return LEADBYID[f.lead_id] || leadByPhone(dg(f.lead_phone)); }
+function fuPhone(f){ var l=fuLead(f); return l?dg(l.p):dg(f.lead_phone); }
+function fuName(f){ var l=fuLead(f); return l?l.n:(f.lead_phone||'Lead'); }
 function fuBuckets(){
   var t=today(), over=[], due=[], later=[], done=[];
-  CALLS.forEach(function(c){
-    if(!c.follow_up_date) return;
-    if(c.follow_up_done){ done.push(c); return; }
-    if(c.follow_up_date < t) over.push(c);
-    else if(c.follow_up_date === t) due.push(c);
-    else later.push(c);
+  FUS.forEach(function(f){
+    if(f.status==='done'||f.status==='cancelled'){ done.push(f); return; }
+    var d=fuDate(f);
+    if(!d) return;
+    if(d < t) over.push(f);
+    else if(d === t) due.push(f);
+    else later.push(f);
   });
   return {over:over,due:due,later:later,done:done};
 }
@@ -414,19 +419,18 @@ function hbar(label,n,max){
 
 /* ---------- follow ups ---------- */
 function fuRows(list, compact){
-  if(!list.length) return '<p class="empty">Nothing due. Log a call and set a follow-up date.</p>';
+  if(!list.length) return '<p class="empty">Nothing due. Schedule a follow-up and it appears here.</p>';
   var t=today();
-  return list.slice(0, compact?6:80).map(function(c){
-    var late=c.follow_up_date<t;
-    var l=leadByPhone(dg(c.phone));
+  return list.slice(0, compact?6:80).map(function(f){
+    var d=fuDate(f), late=d<t, l=fuLead(f), phone=fuPhone(f);
     var p=l?effPrio(l):'medium';
     return '<div class="fu'+(late?' late':'')+'">'+
-      '<div class="who"><b>'+esc(c.lead_name)+'</b><div class="due">'+esc(c.follow_up_date)+' &middot; '+(c.next_action?esc(c.next_action):'no next action')+'</div></div>'+
+      '<div class="who"><b>'+esc(fuName(f))+'</b><div class="due">'+esc(d||'no date')+' &middot; '+(f.notes?esc(f.notes):'no note')+'</div></div>'+
       '<span class="pill p-'+p+'">'+prioLabel(p)+'</span>'+
-      '<a class="btn small call" data-call="'+dg(c.phone)+'" href="tel:+1'+dg(c.phone)+'">Call</a>'+
-      (compact?'':'<input type="date" value="'+esc(c.follow_up_date)+'" data-resched="'+esc(c.id)+'" aria-label="Reschedule"><button class="btn small" data-fu="'+esc(c.id)+'" data-date="1">Move</button>')+
-      '<button class="btn small" data-open="'+dg(c.phone)+'" data-lead="'+dg(c.phone)+'">Open</button>'+
-      '<button class="btn small primary" data-done="'+esc(c.id)+'">Done</button>'+
+      '<a class="btn small call" data-call="'+phone+'" href="tel:+1'+phone+'">Call</a>'+
+      (compact?'':'<input type="date" value="'+esc(d)+'" data-resched="'+esc(f.id)+'" aria-label="Reschedule"><button class="btn small" data-fu="'+esc(f.id)+'" data-date="1">Move</button>')+
+      '<button class="btn small" data-open="'+phone+'" data-lead="'+phone+'">Open</button>'+
+      '<button class="btn small primary" data-done="'+esc(f.id)+'">Done</button>'+
     '</div>';
   }).join('');
 }
@@ -437,7 +441,7 @@ function paintFu(){
   $('#v-fu').innerHTML =
     '<div class="chips">'+tabs.map(function(t){return '<button class="chip" data-futab="'+t[0]+'" aria-pressed="'+(fuTab===t[0])+'">'+t[1]+' '+t[2]+'</button>';}).join('')+'</div>'+
     '<div class="card">'+(fuTab==='done'
-      ? (b.done.length? b.done.slice(0,60).map(function(c){return '<div class="fu"><div class="who"><b>'+esc(c.lead_name)+'</b><div class="due">Completed &middot; was due '+esc(c.follow_up_date)+'</div></div><button class="btn small" data-undone="'+esc(c.id)+'">Reopen</button></div>';}).join('') : '<p class="empty">Nothing completed yet.</p>')
+      ? (b.done.length? b.done.slice(0,60).map(function(f){return '<div class="fu"><div class="who"><b>'+esc(fuName(f))+'</b><div class="due">'+(f.status==='cancelled'?'Cancelled':'Completed')+' &middot; was due '+esc(fuDate(f))+'</div></div></div>';}).join('') : '<p class="empty">Nothing completed yet.</p>')
       : fuRows(list,false))+'</div>'+
     '<p class="note">A follow-up is only completed when you press Done. Opening a lead or tapping Call never marks it done.</p>';
 }
@@ -653,8 +657,9 @@ function saveQuick(){
   } else if(qMode==='fu'){
     var ph3=$('#qa-lead').value, d=$('#qa-date').value;
     if(!d){ msg.className='msg err'; msg.textContent='Pick a date.'; return; }
-    var l3=leadByPhone(ph3);
-    p=api({action:'scheduleFollowUp',phone:ph3,date:d,note:$('#qa-note').value,lead_name:l3?l3.n:''});
+    var l3=leadByPhone(ph3), s3=LEADS[ph3];
+    if(!s3||!s3.id){ msg.className='msg err'; msg.textContent='That lead has no database record yet.'; return; }
+    p=api({action:'createFollowUp',lead_id:s3.id,due_at:d+'T12:00:00-05:00',notes:$('#qa-note').value});
   } else {
     var ph4=$('#qa-lead').value, stt=$('#qa-status').value, s4=LEADS[ph4];
     if(!s4||!s4.id){ msg.className='msg err'; msg.textContent='That lead has no database record yet.'; return; }
@@ -687,17 +692,9 @@ document.addEventListener('click',function(e){
   var dn=e.target.closest('[data-done]');
   if(dn){
     var id=dn.getAttribute('data-done'); dn.disabled=true; dn.textContent='Saving';
-    api({action:'followup',id:id,done:true}).then(function(r){
-      if(r.ok){ var c=CALLS.filter(function(x){return x.id===id;})[0]; if(c) c.follow_up_done=true; go(view); }
+    api({action:'completeFollowUp',id:id}).then(function(r){
+      if(r.ok){ refreshData().then(function(){ go(view); }); }
       else { dn.disabled=false; dn.textContent='Done'; }
-    });
-    return;
-  }
-  var ud=e.target.closest('[data-undone]');
-  if(ud){
-    var id2=ud.getAttribute('data-undone');
-    api({action:'followup',id:id2,done:false}).then(function(r){
-      if(r.ok){ var c2=CALLS.filter(function(x){return x.id===id2;})[0]; if(c2) c2.follow_up_done=false; go(view); }
     });
     return;
   }
@@ -707,9 +704,9 @@ document.addEventListener('click',function(e){
     var inp=document.querySelector('[data-resched="'+cid+'"]');
     if(!inp||!inp.value) return;
     mv.disabled=true;
-    api({action:'followup',id:cid,date:inp.value}).then(function(r){
+    api({action:'rescheduleFollowUp',id:cid,due_at:inp.value+'T12:00:00-05:00'}).then(function(r){
       mv.disabled=false;
-      if(r.ok){ var c3=CALLS.filter(function(x){return x.id===cid;})[0]; if(c3) c3.follow_up_date=inp.value; paintFu(); }
+      if(r.ok){ refreshData().then(function(){ paintFu(); }); }
     });
     return;
   }
@@ -806,15 +803,20 @@ $('#recbtn').addEventListener('click',function(){
 });
 
 /* ---------- boot ---------- */
-function load(){
-  return api({action:'list'}).then(function(r){
-    if(!r||!r.ok) return;
-    DATA=(r.leads||[]).map(function(l){ return {n:l.n,p:l.p,c:l.c,niche:l.niche,ev:l.ev,demo:l.demo,rating:l.rating,reviews:l.reviews,g:l.g}; });
-    (r.leads||[]).forEach(function(l){ LEADS[dg(l.p)]=l; });
-    CALLS=r.calls||[]; ACTS=r.activities||[];
-    $('#topstat').textContent=DATA.length+' leads · '+CALLS.length+' calls';
-  }).catch(function(){});
+function applyData(r){
+  if(!r||!r.ok) return;
+  DATA=(r.leads||[]).map(function(l){ return {n:l.n,p:l.p,c:l.c,niche:l.niche,ev:l.ev,demo:l.demo,rating:l.rating,reviews:l.reviews,g:l.g}; });
+  LEADS={}; LEADBYID={};
+  (r.leads||[]).forEach(function(l){ LEADS[dg(l.p)]=l; LEADBYID[l.id]=l; });
+  CALLS=r.calls||[]; ACTS=r.activities||[];
+  $('#topstat').textContent=DATA.length+' leads · '+CALLS.length+' calls';
 }
+function refreshData(){
+  return api({action:'list'}).then(applyData).then(function(){
+    return api({action:'listFollowUps'});
+  }).then(function(r2){ if(r2&&r2.ok) FUS=r2.followUps||[]; }).catch(function(){});
+}
+function load(){ return refreshData(); }
 function showGate(){
   var side=document.querySelector('.side'); if(side) side.style.display='none';
   var mb=document.getElementById('mbar'); if(mb) mb.style.display='none';
