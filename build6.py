@@ -73,7 +73,11 @@ ul.leads li .who .m{display:block;font-size:12.5px;color:var(--muted);margin-top
 .btn{min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:#fff;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .btn.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
 .btn.ghost{background:transparent}
-.btn.call{color:var(--blue);border-color:#CBD9EA;font-weight:600;text-decoration:none}
+.btn.call{background:#1B6B3A;color:#fff;border-color:#1B6B3A;font-weight:600;text-decoration:none;gap:7px}
+.btn.call:hover{background:#155630}
+.btn.gvout{color:#1B6B3A;border-color:#BFD9C8;font-weight:600}
+.pend{position:sticky;top:0;z-index:30;background:#E9F5EE;border-bottom:1px solid #BFD9C8;padding:9px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13.5px}
+.pend .btn{min-height:36px;padding:0 12px;font-size:12.5px}
 .btn.small{min-height:38px;padding:0 12px;font-size:12.5px}
 .board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:10px;overflow-x:auto;padding:14px 0 8px}
 .col{background:#EEF1F5;border:1px solid var(--line);border-radius:8px;padding:10px;min-height:120px}
@@ -127,6 +131,7 @@ table.act td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-
   </div>
   <nav class="tabs" role="tablist" id="tabs"></nav>
 </div>
+<div id="pend" class="pend hide"><span id="pend-txt"></span><button class="btn small primary" id="pend-log" type="button">Log it</button><button class="btn small ghost" id="pend-x" type="button">Not now</button></div>
 <div class="wrap">
   <section id="v-dash" class="view"></section>
   <section id="v-leads" class="view hide"></section>
@@ -141,6 +146,11 @@ table.act td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-
   <div class="sheet-in">
     <h3 id="s-name">Business</h3>
     <p class="sub" id="s-meta"></p>
+    <div style="display:flex;gap:8px;margin:2px 0 6px;flex-wrap:wrap">
+      <a class="btn call" id="s-call" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="width:14px;height:14px"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.2a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>Call</a>
+      <a class="btn gvout" id="s-gv" href="#" target="_blank" rel="noopener">Open in Google Voice</a>
+      <button class="btn small ghost" type="button" id="s-copy">Copy number</button>
+    </div>
     <div class="hist" id="s-hist"></div>
 
     <label class="f">Outcome</label>
@@ -201,6 +211,18 @@ function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()
 function api(payload){
   payload.token = TOKEN;
   return fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}).then(function(r){return r.json();});
+}
+var isTouch = window.matchMedia && window.matchMedia('(hover:none) and (pointer:coarse)').matches;
+function gvUrl(phone){ return 'https://voice.google.com/u/0/calls?a=nc,%2B1'+dg(phone); }
+function pendGet(){ try{ return JSON.parse(sessionStorage.getItem('pend')||'null'); }catch(e){ return null; } }
+function pendSet(v){ try{ if(v) sessionStorage.setItem('pend', JSON.stringify(v)); else sessionStorage.removeItem('pend'); }catch(e){} paintPend(); }
+function paintPend(){
+  var p = pendGet(), el = document.getElementById('pend');
+  if(!el) return;
+  if(!p){ el.classList.add('hide'); return; }
+  el.classList.remove('hide');
+  document.getElementById('pend-txt').innerHTML = 'Called <b>'+esc(p.name)+'</b>? Nothing is logged until you log it.';
+  document.getElementById('pend-log').setAttribute('data-lead', p.phone);
 }
 function leadState(l){
   var s = LEADS[dg(l.p)] || {};
@@ -277,7 +299,7 @@ function fuList(list){
     var late = c.follow_up_date < t;
     return '<div class="fu'+(late?' late':'')+'">'+
       '<div class="who"><b>'+esc(c.lead_name)+'</b><div class="due">'+(late?'Overdue ':'Due ')+esc(c.follow_up_date)+' &middot; '+esc(c.outcome)+'</div></div>'+
-      '<a class="btn small call" href="tel:+1'+dg(c.phone)+'">'+esc(c.phone)+'</a>'+
+      '<a class="btn small call" data-call="'+dg(c.phone)+'" href="tel:+1'+dg(c.phone)+'">Call</a>'+
       '<button class="btn small" data-lead="'+esc(dg(c.phone))+'">Open</button>'+
       '<button class="btn small" data-done="'+esc(c.id)+'">Done</button>'+
     '</div>';
@@ -302,7 +324,7 @@ function paintLeads(){
       return '<li>'+
         '<div class="who"><b>'+esc(l.n)+'</b><span class="m">'+esc(l.c)+' &middot; '+esc(l.k)+' &middot; '+esc(l.r)+' from '+esc(l.v)+' &middot; '+esc(l.e)+'</span></div>'+
         '<span class="pill st-'+esc(s.status)+'">'+statusLabel(s.status)+'</span>'+
-        '<a class="btn small call" href="tel:+1'+dg(l.p)+'">'+esc(l.p)+'</a>'+
+        '<a class="btn small call" data-call="'+dg(l.p)+'" href="tel:+1'+dg(l.p)+'">Call</a>'+
         (l.d?'<a class="btn small" href="'+esc(l.d)+'" target="_blank" rel="noopener">Demo</a>':'')+
         '<button class="btn small primary" data-lead="'+dg(l.p)+'">Log</button>'+
       '</li>';
@@ -356,7 +378,7 @@ function paintFu(){
       var late = c.follow_up_date < today();
       return '<div class="fu'+(late?' late':'')+'">'+
         '<div class="who"><b>'+esc(c.lead_name)+'</b><div class="due">'+esc(c.follow_up_date)+' &middot; '+(c.next_action?esc(c.next_action):'no next action')+'</div></div>'+
-        '<a class="btn small call" href="tel:+1'+dg(c.phone)+'">Call</a>'+
+        '<a class="btn small call" data-call="'+dg(c.phone)+'" href="tel:+1'+dg(c.phone)+'">Call</a>'+
         '<button class="btn small" data-lead="'+esc(dg(c.phone))+'">Open</button>'+
         '<button class="btn small" data-done="'+esc(c.id)+'">Done</button>'+
       '</div>';
@@ -388,7 +410,7 @@ function paintSet(){
     '<div class="panel"><h2>Known limits</h2><ul style="margin:8px 0 0;padding-left:18px;font-size:13.5px;color:var(--muted);line-height:1.6">'+
       '<li>Recording uses the browser microphone, so it only captures the room. Put the call on speaker, and nothing records until you press Record and confirm consent.</li>'+
       '<li>Audio over about 500KB is not stored with the call. Download it and keep the file.</li>'+
-      '<li>Transcription is a paste field. There is no speech to text engine wired in yet, so nothing is invented for you.</li>'+
+      '<li>Google Voice has no public API. The green Call button uses a tel: link on a phone and opens the Google Voice web app with the number filled in on desktop. Neither can dial by itself, and neither marks a call done.</li>'+'<li>Transcription is a paste field. There is no speech to text engine wired in yet, so nothing is invented for you.</li>'+
       '<li>This page uses a shared key in the source, not real login. Do not put anything in it you would not want a stranger with the link to read.</li>'+
     '</ul></div>';
 }
@@ -412,11 +434,28 @@ function openLead(phone){
     var when=isNaN(d)?'':d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
     return '<div class="h">'+when+' &middot; '+esc(c.outcome)+(c.notes?' &middot; '+esc(String(c.notes).slice(0,90)):'')+'</div>';
   }).join('') : '';
+  $('#s-call').setAttribute('href','tel:+1'+phone);
+  $('#s-call').setAttribute('data-call',phone);
+  $('#s-gv').setAttribute('href',gvUrl(l.p));
+  $('#s-copy').onclick = function(){
+    var txt = l.p;
+    if(navigator.clipboard){ navigator.clipboard.writeText(txt); }
+    $('#s-msg').className='msg ok'; $('#s-msg').textContent = 'Number copied: '+txt;
+  };
   $('#sheet').setAttribute('data-open','1');
 }
 function closeSheet(){ stopRec(); $('#sheet').setAttribute('data-open','0'); }
 
+function handleCall(el){
+  var phone = el.getAttribute('data-call');
+  var l = DATA.filter(function(x){ return dg(x.p)===phone; })[0];
+  pendSet({phone:phone, name:(l?l.n:'this lead')});
+  if(!isTouch){ window.open(gvUrl(phone),'_blank','noopener'); return true; }
+  return false;
+}
 document.addEventListener('click',function(e){
+  var ca = e.target.closest('[data-call]');
+  if(ca){ if(handleCall(ca)) e.preventDefault(); return; }
   var o = e.target.closest('[data-lead]');
   if(o){ openLead(o.getAttribute('data-lead')); return; }
   var d = e.target.closest('[data-done]');
@@ -438,6 +477,7 @@ document.addEventListener('click',function(e){
   if(f){ filter = f.getAttribute('data-filter'); paintLeads(); }
 });
 
+$('#pend-x').addEventListener('click', function(){ pendSet(null); });
 $('#s-cancel').addEventListener('click', closeSheet);
 $('#sheet').addEventListener('click', function(e){ if(e.target === this) closeSheet(); });
 
@@ -474,6 +514,7 @@ $('#s-save').addEventListener('click', function(){
     var s = LEADS[dg(active.p)] || (LEADS[dg(active.p)] = {});
     s.status = ({answered:'contacted',callback:'follow_up',interested:'interested',not_interested:'not_interested',voicemail:'attempted',no_answer:'attempted',busy:'attempted',wrong_number:'closed_lost'})[outcome] || 'attempted';
     s.last_contact_date = today();
+    pendSet(null);
     $('#s-msg').className='msg ok'; $('#s-msg').textContent = r.duplicate ? 'Already logged that one.' : 'Saved.';
     setTimeout(function(){ closeSheet(); go(view); }, 700);
   }).catch(function(){
@@ -533,7 +574,7 @@ $('#recbtn').addEventListener('click', function(){
 
 /* ---------- boot ---------- */
 function boot(){
-  paintNav(); go('dash');
+  paintNav(); paintPend(); go('dash');
   api({action:'list'}).then(function(r){
     if(!r || !r.ok) return;
     (r.leads||[]).forEach(function(l){ LEADS[dg(l.phone)] = l; });
