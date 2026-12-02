@@ -166,7 +166,7 @@ label.f{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06
 .note{font-size:12.5px;color:var(--muted);margin-top:8px}
 
 /* ===== PURPLE EMPHASIS ===== */
-body{background:#F8F7FC;background-image:linear-gradient(180deg,#EEE6FB 0,#F8F7FC 320px);background-repeat:no-repeat}
+body{background:#EDE5FA;background-image:linear-gradient(180deg,#E3D6F7 0,#EDE5FA 380px);background-repeat:no-repeat}
 .topbar{background:linear-gradient(95deg,#452078 0,#5B2B95 55%,#391A66 100%);border-bottom:0}
 .topbar h1{color:#fff;font-weight:700;letter-spacing:-.01em}
 .topbar .count{color:#D5C6F0}
@@ -177,13 +177,13 @@ body{background:#F8F7FC;background-image:linear-gradient(180deg,#EEE6FB 0,#F8F7F
 .side nav button[aria-selected="true"]{background:#7541C8;color:#fff}
 .side .foot{color:#B49FD9}
 .card{border-color:#E4DCF5}
-.card>h2{color:#452078;background:#EDE5FA;padding:5px 12px;border-radius:999px;display:inline-block;font-weight:700;letter-spacing:.05em}
+.card>h2{color:#fff;background:#452078;padding:8px 14px;margin:-16px -16px 12px;border-radius:14px 14px 0 0;font-weight:700;letter-spacing:.07em;display:block}
 .tiles .tile:first-child{background:linear-gradient(135deg,#452078,#7541C8);border-left:0}
 .tiles .tile:first-child .k{color:#D9CBF2}
 .tiles .tile:first-child .v{color:#fff}
 .tile{border-left:3px solid #7541C8}
 .bar{background:linear-gradient(180deg,#7541C8,#452078)}
-.col{background:#EDE5FA;border-color:#DDD0F2}
+.col{background:#E0D3F5;border-color:#CBB6EA}
 .col h3{color:#452078}
 .chip{background:#EDE5FA;border-color:#DCCEF5;color:#452078;font-weight:600}
 #mbar{background:#452078;border-top:0}
@@ -191,6 +191,10 @@ body{background:#F8F7FC;background-image:linear-gradient(180deg,#EEE6FB 0,#F8F7F
 #mbar button[aria-selected="true"]{color:#fff;background:#7541C8}
 #mbar button[aria-selected="true"] svg{color:#fff}
 .sheet-in{border-top:4px solid #7541C8}
+
+.build{background:#7541C8;color:#fff;font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;padding:4px 9px;border-radius:999px;white-space:nowrap}
+.card{box-shadow:0 2px 12px rgba(69,32,120,.08)}
+.tile{box-shadow:0 2px 10px rgba(69,32,120,.07)}
 </style>
 </head>
 <body>
@@ -202,7 +206,7 @@ body{background:#F8F7FC;background-image:linear-gradient(180deg,#EEE6FB 0,#F8F7F
   </aside>
   <main>
     <div class="topbar"><div class="topbar-in">
-      <h1 id="ttl">Dashboard</h1>
+      <h1 id="ttl">Dashboard</h1><span class="build" id="build">Purple v3</span>
       <span class="count" id="topstat"></span>
     </div></div>
     <div id="pend" class="pend hide"><span id="pend-txt"></span><button class="btn small primary" id="pend-log" type="button">Log it</button><button class="btn small ghost" id="pend-x" type="button">Not now</button></div>
